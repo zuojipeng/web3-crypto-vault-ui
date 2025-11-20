@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sepolia ZeroTransfer | Web3交互工具</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/5.7.2/ethers.umd.min.js"></script>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-light: #3b82f6;
+      --secondary: #4f46e5;
+      --dark: #1e293b;
+      --light: #f8fafc;
+      --gray: #94a3b8;
+      --success: #10b981;
+      --error: #ef4444;
+      --card-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+      --hover-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+      --transition: all 0.3s ease;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    body {
+      background-color: #f1f5f9;
+      color: var(--dark);
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 2rem 1rem;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2.5rem;
+    }
+
+    header h1 {
+      font-size: 2.2rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 0.5rem;
+    }
+
+    header p {
+      color: var(--gray);
+      font-size: 1rem;
+    }
+
+    .card {
+      background: white;
+      border-radius: 12px;
+      box-shadow: var(--card-shadow);
+      padding: 1.8rem;
+      margin-bottom: 2rem;
+      transition: var(--transition);
+    }
+
+    .card:hover {
+      box-shadow: var(--hover-shadow);
+      transform: translateY(-2px);
+    }
+
+    .card h3 {
+      font-size: 1.3rem;
+      font-weight: 600;
+      margin-bottom: 1.2rem;
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .card h3 svg {
+      width: 24px;
+      height: 24px;
+    }
+
+    .form-group {
+      margin-bottom: 1.2rem;
+    }
+
+    label {
+      display: block;
+      font-weight: 500;
+      margin-bottom: 0.5rem;
+      color: var(--dark);
+    }
+
+    input[type="text"], textarea {
+      width: 100%;
+      padding: 0.9rem 1rem;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 1rem;
+      transition: var(--transition);
+    }
+
+    input[type="text"]:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    }
+
+    button {
+      background-color: var(--primary);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 0.9rem 1.5rem;
+      font-size: 1rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: var(--transition);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    button:hover {
+      background-color: var(--primary-light);
+      transform: translateY(-2px);
+    }
+
+    button:disabled {
+      background-color: var(--gray);
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .status {
+      margin-top: 1rem;
+      padding: 0.8rem;
+      border-radius: 8px;
+      font-weight: 500;
+    }
+
+    .status.success {
+      background-color: rgba(16, 185, 129, 0.1);
+      color: var(--success);
+    }
+
+    .status.error {
+      background-color: rgba(239, 68, 68, 0.1);
+      color: var(--error);
+    }
+
+    .status.info {
+      background-color: rgba(37, 99, 235, 0.1);
+      color: var(--primary);
+    }
+
+    .tx-link {
+      color: var(--primary);
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .tx-link:hover {
+      text-decoration: underline;
+    }
+
+    .history-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 1rem;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    }
+
+    .history-table th {
+      background-color: var(--primary);
+      color: white;
+      padding: 1rem;
+      text-align: left;
+      font-weight: 500;
+    }
+
+    .history-table td {
+      padding: 1rem;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .history-table tr:hover {
+      background-color: #f8fafc;
+    }
+
+    .loading {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      border: 3px solid rgba(255, 255, 255, 0.3);
+      border-radius: 50%;
+      border-top-color: white;
+      animation: spin 1s ease-in-out infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 2rem;
+      color: var(--gray);
+    }
+
+    .empty-state p {
+      margin-top: 0.5rem;
+    }
+
+    .address-chip {
+      display: inline-block;
+      background-color: rgba(37, 99, 235, 0.1);
+      color: var(--primary);
+      padding: 0.3rem 0.8rem;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+
+    /* 响应式设计 */
+    @media (max-width: 768px) {
+      .history-table {
+        display: block;
+        overflow-x: auto;
+      }
+
+      .card {
+        padding: 1.2rem;
+      }
+
+      header h1 {
+        font-size: 1.8rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Sepolia ZeroTransfer</h1>
+      <p>智能合约转账 + The Graph数据索引工具</p>
+    </header>
+
+    <!-- 1. 钱包连接 -->
+    <div class="card">
+      <h3>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+        </svg>
+        账户信息
+      </h3>
+      <button id="connectWallet">连接MetaMask钱包</button>
+      <div class="status info" id="walletStatus">未连接钱包</div>
+      <div id="accountInfo" style="margin-top: 1rem; display: none;">
+        <p><strong>当前地址：</strong> <span class="address-chip" id="address"></span></p>
+        <p><strong>Sepolia余额：</strong> <span id="balance"></span> ETH</p>
+      </div>
+    </div>
+
+    <!-- 2. 发起转账 -->
+    <div class="card">
+      <h3>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+        </svg>
+        发起合约转账（至Zero Address）
+      </h3>
+      <div class="form-group">
+        <label for="plaintext">输入明文（将自动加密存储）</label>
+        <textarea id="plaintext" rows="3" placeholder="例如：Hello Web3! 这是加密数据"></textarea>
+      </div>
+      <button id="sendTx" disabled>
+        <span id="sendTxText">发起转账（仅付Gas费）</span>
+        <span class="loading" id="sendTxLoader" style="display: none;"></span>
+      </button>
+      <div class="status" id="txStatus"></div>
+      <div id="txResult" style="margin-top: 1rem; display: none;">
+        <p><strong>交易哈希：</strong> <a href="" target="_blank" class="tx-link" id="txHashLink"></a></p>
+      </div>
+    </div>
+
+    <!-- 3. 单交易查询 -->
+    <div class="card">
+      <h3>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+        </svg>
+        交易哈希查询（解密数据）
+      </h3>
+      <div class="form-group">
+        <label for="graphTxHash">输入交易哈希</label>
+        <input type="text" id="graphTxHash" placeholder="粘贴转账成功后的交易哈希（以0x开头）">
+      </div>
+      <button id="queryGraph">
+        <span id="queryText">查询数据并解密</span>
+        <span class="loading" id="queryLoader" style="display: none;"></span>
+      </button>
+      <div class="status" id="decryptedResult"></div>
+    </div>
+
+    <!-- 4. 交易历史 -->
+    <div class="card">
+      <h3>
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+        </svg>
+        交易历史记录
+      </h3>
+      <button id="fetchHistory">
+        <span id="historyText">查询所有交易</span>
+        <span class="loading" id="historyLoader" style="display: none;"></span>
+      </button>
+      <div id="historyContainer" style="margin-top: 1rem;">
+        <div class="empty-state" id="emptyHistory">
+          <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" fill="currentColor" viewBox="0 0 16 16">
+            <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/>
+            <path d="M6.5 7.5a.5.5 0 0 0 0 1h3a.5.5 0 0 0 0-1h-3zm-2-2a.5.5 0 0 0 0 1h7a.5.5 0 0 0 0-1h-7zm-2-2a.5.5 0 0 0 0 1h7a.5.5 0 0 0 0-1h-7z"/>
+          </svg>
+          <p>暂无交易记录，请先发起转账</p>
+        </div>
+        <div id="historyList"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== 配置项（替换为你的实际信息）====================
+    const CONTRACT_ADDRESS = "0xdc8f04D0BaAFC201C84A8ab3d4488BD35C820f22"; // 你的合约地址
+    const GRAPH_API_ENDPOINT = "https://api.studio.thegraph.com/query/171590/sepolia-subgraph/version/latest"; // 你的子图接口
+    // ======================================================================
+
+    // 合约ABI
+    const CONTRACT_ABI = [
+      "function transferToZero(bytes calldata encryptedData) external payable",
+      "event TransferWithData(address indexed from, address indexed to, bytes encryptedData, uint256 timestamp)"
+    ];
+
+    // 加密解密函数
+    function encryptToHex(plaintext) {
+      if (!plaintext) return "";
+      const base64 = btoa(encodeURIComponent(plaintext));
+      let hex = '';
+      for (let i = 0; i < base64.length; i++) {
+        hex += base64.charCodeAt(i).toString(16).padStart(2, '0');
+      }
+      return hex;
+    }
+
+    function decryptFromHex(hexStr) {
+      if (!hexStr) return "";
+      let base64 = '';
+      for (let i = 0; i < hexStr.length; i += 2) {
+        base64 += String.fromCharCode(parseInt(hexStr.substr(i, 2), 16));
+      }
+      return decodeURIComponent(atob(base64));
+    }
+
+    // 工具函数：格式化地址（显示前6位+后4位）
+    function formatAddress(address) {
+      if (!address) return "";
+      return `${address.slice(0, 6)}...${address.slice(-4)}`;
+    }
+
+    // 全局变量
+    let provider, signer, contract;
+
+    // DOM元素
+    const elements = {
+      connectWallet: document.getElementById('connectWallet'),
+      walletStatus: document.getElementById('walletStatus'),
+      accountInfo: document.getElementById('accountInfo'),
+      address: document.getElementById('address'),
+      balance: document.getElementById('balance'),
+      plaintext: document.getElementById('plaintext'),
+      sendTx: document.getElementById('sendTx'),
+      sendTxText: document.getElementById('sendTxText'),
+      sendTxLoader: document.getElementById('sendTxLoader'),
+      txStatus: document.getElementById('txStatus'),
+      txResult: document.getElementById('txResult'),
+      txHashLink: document.getElementById('txHashLink'),
+      graphTxHash: document.getElementById('graphTxHash'),
+      queryGraph: document.getElementById('queryGraph'),
+      queryText: document.getElementById('queryText'),
+      queryLoader: document.getElementById('queryLoader'),
+      decryptedResult: document.getElementById('decryptedResult'),
+      fetchHistory: document.getElementById('fetchHistory'),
+      historyText: document.getElementById('historyText'),
+      historyLoader: document.getElementById('historyLoader'),
+      emptyHistory: document.getElementById('emptyHistory'),
+      historyList: document.getElementById('historyList')
+    };
+
+    // 1. 连接钱包
+    elements.connectWallet.addEventListener('click', async () => {
+      if (!window.ethereum) {
+        showStatus(elements.walletStatus, 'error', '请先安装MetaMask插件！');
+        return;
+      }
+
+      try {
+        elements.connectWallet.disabled = true;
+        showStatus(elements.walletStatus, 'info', '正在连接钱包...');
+
+        // 请求连接钱包
+        await window.ethereum.request({ method: 'eth_requestAccounts' });
+        
+        // 检查网络
+        const chainId = await window.ethereum.request({ method: 'eth_chainId' });
+        if (chainId !== '0xaa36a7') { // Sepolia链ID
+          await window.ethereum.request({
+            method: 'wallet_switchEthereumChain',
+            params: [{ chainId: '0xaa36a7' }]
+          });
+        }
+
+        // 初始化Provider和Signer
+        provider = new ethers.providers.Web3Provider(window.ethereum);
+        signer = provider.getSigner();
+        contract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
+
+        // 更新账户信息
+        const address = await signer.getAddress();
+        const balance = ethers.utils.formatEther(await provider.getBalance(address));
+        
+        elements.address.textContent = formatAddress(address);
+        elements.balance.textContent = balance.slice(0, 8);
+        elements.accountInfo.style.display = 'block';
+        showStatus(elements.walletStatus, 'success', '钱包连接成功！');
+        
+        // 启用转账按钮
+        elements.sendTx.disabled = false;
+
+      } catch (err) {
+        showStatus(elements.walletStatus, 'error', `连接失败：${err.message.slice(0, 50)}`);
+      } finally {
+        elements.connectWallet.disabled = false;
+      }
+    });
+
+    // 2. 发起转账
+    elements.sendTx.addEventListener('click', async () => {
+      const plaintext = elements.plaintext.value.trim();
+      if (!plaintext) {
+        showStatus(elements.txStatus, 'error', '请输入要加密的明文！');
+        return;
+      }
+
+      try {
+        elements.sendTx.disabled = true;
+        elements.sendTxText.textContent = '处理中...';
+        elements.sendTxLoader.style.display = 'inline-block';
+        showStatus(elements.txStatus, 'info', '等待MetaMask确认交易...');
+
+        // 加密明文
+        const encryptedData = encryptToHex(plaintext);
+        const tx = await contract.transferToZero(`0x${encryptedData}`, {
+          value: ethers.utils.parseEther('0')
+        });
+
+        showStatus(elements.txStatus, 'info', `交易已提交，哈希：${tx.hash.slice(0, 10)}...`);
+        
+        // 等待交易确认
+        await tx.wait();
+        
+        showStatus(elements.txStatus, 'success', '交易成功！已触发TransferWithData事件');
+        elements.txHashLink.textContent = tx.hash;
+        elements.txHashLink.href = `https://sepolia.etherscan.io/tx/${tx.hash}`;
+        elements.txResult.style.display = 'block';
+
+      } catch (err) {
+        showStatus(elements.txStatus, 'error', `交易失败：${err.message.slice(0, 50)}`);
+      } finally {
+        elements.sendTx.disabled = false;
+        elements.sendTxText.textContent = '发起转账（仅付Gas费）';
+        elements.sendTxLoader.style.display = 'none';
+      }
+    });
+
+    // 3. 查询单交易
+    elements.queryGraph.addEventListener('click', async () => {
+      const txHash = elements.graphTxHash.value.trim();
+      if (!txHash || !txHash.startsWith('0x') || txHash.length !== 66) {
+        showStatus(elements.decryptedResult, 'error', '请输入有效的交易哈希（以0x开头，66位）！');
+        return;
+      }
+
+      try {
+        elements.queryGraph.disabled = true;
+        elements.queryText.textContent = '查询中...';
+        elements.queryLoader.style.display = 'inline-block';
+        showStatus(elements.decryptedResult, 'info', '正在从The Graph获取数据...');
+
+        // GraphQL查询
+        const query = `
+          query GetTransferData($txHash: Bytes!) {
+            transferWithDatas(where: {txHash: $txHash}) {
+              encryptedData
+              from
+              timestamp
+            }
+          }
+        `;
+
+        const response = await fetch(GRAPH_API_ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            query,
+            variables: { txHash }
+          })
+        });
+
+        const data = await response.json();
+        
+        if (data.errors || !data.data.transferWithDatas.length) {
+          throw new Error('未找到该交易数据，请确认交易已被索引（通常需等待1-5分钟）');
+        }
+
+        const encryptedData = data.data.transferWithDatas[0].encryptedData.slice(2);
+        const decryptedText = decryptFromHex(encryptedData);
+        const from = formatAddress(data.data.transferWithDatas[0].from);
+        const time = new Date(data.data.transferWithDatas[0].timestamp * 1000).toLocaleString();
+
+        showStatus(elements.decryptedResult, 'success', 
+          `解密成功：${decryptedText} 
+          发起地址：${from} 
+          交易时间：${time}`);
+
+      } catch (err) {
+        showStatus(elements.decryptedResult, 'error', `查询失败：${err.message}`);
+      } finally {
+        elements.queryGraph.disabled = false;
+        elements.queryText.textContent = '查询数据并解密';
+        elements.queryLoader.style.display = 'none';
+      }
+    });
+
+    // 4. 查询交易历史
+    elements.fetchHistory.addEventListener('click', async () => {
+      try {
+        elements.fetchHistory.disabled = true;
+        elements.historyText.textContent = '加载中...';
+        elements.historyLoader.style.display = 'inline-block';
+        elements.emptyHistory.style.display = 'none';
+
+        // GraphQL查询
+        const query = `
+          query GetAllTransfers {
+            transferWithDatas(first: 10, orderBy: timestamp, orderDirection: desc) {
+              id
+              from
+              to
+              encryptedData
+              timestamp
+              txHash
+            }
+          }
+        `;
+
+        const response = await fetch(GRAPH_API_ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query })
+        });
+
+        const data = await response.json();
+        
+        if (data.errors || !data.data.transferWithDatas.length) {
+          elements.emptyHistory.style.display = 'block';
+          return;
+        }
+
+        // 渲染表格
+        let html = `
+          <table class="history-table">
+            <thead>
+              <tr>
+                <th>发起地址</th>
+                <th>接收地址</th>
+                <th>明文数据</th>
+                <th>交易时间</th>
+                <th>交易哈希</th>
+              </tr>
+            </thead>
+            <tbody>
+        `;
+
+        data.data.transferWithDatas.forEach(transfer => {
+          const decrypted = decryptFromHex(transfer.encryptedData.slice(2));
+          const time = new Date(transfer.timestamp * 1000).toLocaleString();
+          
+          html += `
+            <tr>
+              <td>${formatAddress(transfer.from)}</td>
+              <td>${formatAddress(transfer.to)}</td>
+              <td>${decrypted}</td>
+              <td>${time}</td>
+              <td><a href="https://sepolia.etherscan.io/tx/${transfer.txHash}" target="_blank" class="tx-link">${transfer.txHash.slice(0, 10)}...</a></td>
+            </tr>
+          `;
+        });
+
+        html += `
+            </tbody>
+          </table>
+        `;
+
+        elements.historyList.innerHTML = html;
+
+      } catch (err) {
+        elements.historyList.innerHTML = `<div class="status error">加载失败：${err.message}</div>`;
+      } finally {
+        elements.fetchHistory.disabled = false;
+        elements.historyText.textContent = '查询所有交易';
+        elements.historyLoader.style.display = 'none';
+      }
+    });
+
+    // 辅助函数：显示状态提示
+    function showStatus(element, type, message) {
+      element.className = `status ${type}`;
+      // 处理换行
+      element.innerHTML = message.replace(/\n/g, '<br>');
+    }
+
+    // 监听明文输入，启用/禁用转账按钮
+    elements.plaintext.addEventListener('input', () => {
+      if (elements.sendTx.disabled && elements.plaintext.value.trim() && signer) {
+        elements.sendTx.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
